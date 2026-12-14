@@ -10,6 +10,8 @@ export const config = {
   host: process.env.HOST ?? "127.0.0.1",
   /** Where this app runs, as the browser sees it. The Connect return address is built from it. */
   appUrl: trimSlash(process.env.APP_URL ?? `http://localhost:${process.env.PORT ?? 3000}`),
+  /** Optional: a password for every page (HTTP Basic). Set it whenever the app is reachable by others (a demo server). */
+  appPassword: process.env.APP_PASSWORD ?? "",
   /** A public https address that reaches this app (a tunnel), for Kori Ads to deliver webhooks. Optional. */
   publicUrl: process.env.PUBLIC_URL ? trimSlash(process.env.PUBLIC_URL) : null,
   kori: {

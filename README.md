@@ -92,7 +92,21 @@ This is a back office for **one developer on their own machine**, with no login.
 - it listens on `127.0.0.1` only (`HOST`), and its pages answer only on `APP_URL`'s host: through a tunnel or the local network, only the webhook receiver is reachable ([`src/guard.ts`](src/guard.ts));
 - forms are accepted only from its own pages (`Origin` / `Sec-Fetch-Site`), so another website open in your browser cannot post to them.
 
-A real platform puts its own login, roles and CSRF protection in front of these screens. Never expose this app as it is, above all with a LIVE key.
+- with `APP_PASSWORD` set, every page asks for it (HTTP Basic, any user name); the webhook receiver does not, its signature protects it.
+
+A real platform puts its own login, roles and CSRF protection in front of these screens. Never expose this app without `APP_PASSWORD`, above all with a LIVE key.
+
+### Running it on a demo server
+
+A [`Dockerfile`](Dockerfile) is included. Behind an https reverse proxy (which must pass the `Host` header):
+
+```bash
+docker build -t tikala-demo .
+docker run -d --name tikala-demo --restart unless-stopped -p 127.0.0.1:3320:3000 \
+  --env-file demo.env -v tikala-demo-data:/data tikala-demo
+```
+
+with, in `demo.env`: the key, `APP_URL=https://demo.example.com`, `PUBLIC_URL=https://demo.example.com` and an `APP_PASSWORD`. The application's return address is then `https://demo.example.com/kori/connected` (a LIVE application needs https).
 
 ## Code map
 
@@ -112,7 +126,7 @@ scripts/check-connection.ts
 ```
 
 ```bash
-npm test          # webhook signature, receiver, local-only guard
+npm test          # webhook signature, receiver, local-only guard, password
 npm run typecheck
 ```
 
