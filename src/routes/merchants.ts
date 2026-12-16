@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { kori } from "../kori/client.js";
 import { store } from "../store.js";
-import { badge, date, html } from "../views/html.js";
+import { badge, date, html, number } from "../views/html.js";
 import { pager } from "../views/layout.js";
 import { action, idempotencyField, idempotencyKeyOf, list, optional, param, part, screen, text } from "./helpers.js";
 
@@ -55,8 +55,8 @@ merchantRoutes.get(
 ${rows.map((row) => html`<tr><td>${row.name}<br><code>${row.id}</code></td><td>${row.currency} · ${row.timezone}</td><td>${badge(row.health)}</td><td>${row.active ? "yes" : "no"}</td></tr>`)}
 </tbody></table>`,
     );
-    const pages = await part(() => assets("pages"), (rows) => simpleList(rows));
-    const instagram = await part(() => assets("instagram-accounts"), (rows) => simpleList(rows));
+    const pages = await part(() => assets("pages"), (rows) => profiles(rows));
+    const instagram = await part(() => assets("instagram-accounts"), (rows) => profiles(rows));
     const whatsapp = await part(() => assets("whatsapp-numbers"), (rows) => simpleList(rows));
     const pixels = await part(
       () => assets("pixels"),
@@ -76,6 +76,7 @@ ${rows.map((row) => html`<tr><td>${row.name}<br><code>${row.id}</code></td><td><
       active: "/merchants",
       body: html`<h1>Merchant <code>${merchant.id}</code> ${badge(merchant.status)}</h1>
 <p>Our seller: ${seller ? html`<a href="/sellers/${seller.id}">${seller.shopName}</a>` : html`<code>${merchant.external_merchant_id}</code>`} · ${merchant.environment} · connected ${date(merchant.connected_at)} · Facebook user <code>${merchant.meta_user_id ?? "—"}</code></p>
+<p>Facebook access until <b>${merchant.token_expires_at ? date(merchant.token_expires_at) : "no end date"}</b> (<code>merchant.token_expiring</code> warns 7 days ahead) · <a href="/merchants/${merchant.id}/credits">campaign credits</a></p>
 <p>Permissions granted: ${(merchant.granted_scopes ?? []).map((scope: string) => html`<code>${scope}</code> `)}</p>
 <section class="card"><h2>Ad accounts</h2>${accounts}</section>
 <section class="grid3">
@@ -152,6 +153,13 @@ merchantRoutes.post(
     return { to: "/merchants", notice: `Merchant ${id} disconnected.` };
   }),
 );
+
+/** Pages and Instagram accounts with their picture (`picture_url` needs no token: a browser may load it). */
+function profiles(rows: any[]) {
+  if (rows.length === 0) return html`<p class="muted">None.</p>`;
+  return html`<ul class="profiles">${rows.map((row) => html`<li>${row.picture_url ? html`<img src="${row.picture_url}" alt="" width="40" height="40" loading="lazy">` : html`<span class="no-picture"></span>`}
+  <span>${/^https:\/\//.test(row.link ?? "") ? html`<a href="${row.link}" rel="noreferrer">${row.name}</a>` : (row.name ?? row.username ?? "")} <code>${row.id}</code><br><span class="muted">${row.category ? `${row.category} · ` : ""}${number(row.followers_count)} followers</span></span></li>`)}</ul>`;
+}
 
 function simpleList(rows: any[]) {
   if (rows.length === 0) return html`<p class="muted">None.</p>`;

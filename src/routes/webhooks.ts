@@ -12,10 +12,12 @@ export const webhookRoutes = Router();
 export const webhookReceiver = Router();
 
 const EVENTS = [
-  "merchant.connected", "merchant.disconnected", "merchant.token_invalid", "ad_account.health_changed", "pixel.created",
-  "media.ready", "media.rejected", "campaign.published", "campaign.rejected", "campaign.completed",
-  "campaign.insights_updated", "diagnostic.ready",
-  "billing.payment_due", "billing.suspended", "billing.reactivated", "billing.balance_low", "wallet.credited",
+  "merchant.connected", "merchant.disconnected", "merchant.token_invalid", "merchant.token_expiring", "ad_account.health_changed", "pixel.created",
+  "media.ready", "media.rejected", "campaign.published", "campaign.rejected", "campaign.completed", "campaign.account_disabled", "campaign.insights_updated",
+  "diagnostic.ready", "diagnostic.checkpoint", "diagnostic.alert", "diagnostic.fix_measured", "order.status_changed",
+  "merchant.campaign_quota_low", "merchant.campaign_quota_reached", "merchant.campaign_credits_exhausted", "merchant.campaign_credits_pause_soon",
+  "merchant.campaigns_paused_for_credits", "merchant.campaigns_resumed",
+  "billing.payment_due", "billing.suspended", "billing.reactivated", "billing.balance_low", "billing.campaign_counted", "wallet.credited",
 ];
 
 /** The secrets that may sign a delivery: KORI_WEBHOOK_SECRET (an endpoint made elsewhere) and each endpoint this app created. */

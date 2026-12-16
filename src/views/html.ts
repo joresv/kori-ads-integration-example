@@ -49,8 +49,14 @@ export function date(value: string | null | undefined): string {
   return new Date(value).toISOString().replace("T", " ").slice(0, 16) + " UTC";
 }
 
+/** Whole days until a moment; null when there is none. */
+export function daysUntil(value: string | null | undefined): number | null {
+  return value ? Math.floor((Date.parse(value) - Date.now()) / 86_400_000) : null;
+}
+
 const BADGES: Record<string, string> = {
   ACTIVE: "ok", READY: "ok", COMPLETED: "muted", ENABLED: "ok", SUCCEEDED: "ok", GOOD: "ok", OPERATIONAL: "ok",
+  DELIVERED: "ok", CONFIRMED: "info", PLACED: "info", CANCELED: "bad", RETURNED: "bad", ok: "ok", exhausted: "warn", paused: "bad",
   PUBLISHING: "info", PROCESSING: "info", PENDING: "info", OPENED: "info", AUTHORIZED: "info", LEARNING: "info",
   PAUSED: "warn", WATCH: "warn", PAYMENT_GRACE_PERIOD: "warn", DISABLED: "warn",
   REJECTED: "bad", SUSPENDED: "bad", FAILED: "bad", POOR: "bad", TOKEN_INVALID: "bad", DISCONNECTED: "muted", EXPIRED: "muted",

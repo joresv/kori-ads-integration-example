@@ -80,6 +80,13 @@ export class KoriAdsClient {
     return this.call("DELETE", path, {});
   }
 
+  /** A file (a media's image or video) instead of JSON. */
+  async download(path: string): Promise<{ type: string; bytes: Buffer }> {
+    const response = await fetch(this.baseUrl + path, { headers: { Authorization: `Bearer ${await this.accessToken()}` }, signal: AbortSignal.timeout(60_000) });
+    if (!response.ok) throw KoriAdsClient.problem(response, safeJson(await response.text()));
+    return { type: (response.headers.get("content-type") ?? "").split(";")[0].trim(), bytes: Buffer.from(await response.arrayBuffer()) };
+  }
+
   /** A fresh Idempotency-Key. Keep it with what you are creating if you may retry after a network cut. */
   static newIdempotencyKey(): string {
     return randomUUID();
@@ -152,19 +159,21 @@ export class KoriAdsClient {
         "retry-after": response.headers.get("retry-after"),
       },
     });
-    if (!response.ok) {
-      const problem = (parsed ?? {}) as Record<string, any>;
-      throw new KoriProblem(
-        response.status,
-        problem.code ?? problem.error ?? "unknown",
-        problem.title ?? response.statusText,
-        problem.detail ?? (typeof parsed === "string" ? parsed : ""),
-        problem.request_id ?? response.headers.get("x-request-id"),
-        parsed,
-        response.headers.get("retry-after"),
-      );
-    }
+    if (!response.ok) throw KoriAdsClient.problem(response, parsed);
     return parsed;
+  }
+
+  private static problem(response: Response, parsed: unknown): KoriProblem {
+    const problem = (parsed ?? {}) as Record<string, any>;
+    return new KoriProblem(
+      response.status,
+      problem.code ?? problem.error ?? "unknown",
+      problem.title ?? response.statusText,
+      problem.detail ?? (typeof parsed === "string" ? parsed : ""),
+      problem.request_id ?? response.headers.get("x-request-id"),
+      parsed,
+      response.headers.get("retry-after"),
+    );
   }
 }
 

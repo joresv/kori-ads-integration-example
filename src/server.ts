@@ -6,6 +6,8 @@ import { campaignRoutes } from "./routes/campaigns.js";
 import { developerRoutes } from "./routes/developers.js";
 import { mediaRoutes } from "./routes/media.js";
 import { merchantRoutes } from "./routes/merchants.js";
+import { creditRoutes } from "./routes/credits.js";
+import { orderRoutes } from "./routes/orders.js";
 import { overviewRoutes } from "./routes/overview.js";
 import { sellerRoutes } from "./routes/sellers.js";
 import { webhookReceiver, webhookRoutes } from "./routes/webhooks.js";
@@ -19,7 +21,7 @@ app.use(webhookReceiver);
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
 
-app.use(overviewRoutes, sellerRoutes, merchantRoutes, mediaRoutes, campaignRoutes, webhookRoutes, developerRoutes);
+app.use(overviewRoutes, sellerRoutes, merchantRoutes, mediaRoutes, campaignRoutes, orderRoutes, creditRoutes, webhookRoutes, developerRoutes);
 
 // Listens on this machine only (127.0.0.1). A tunnel for webhooks reaches it; the local network does not.
 if (process.env.NODE_ENV !== "test") app.listen(config.port, config.host, () => {

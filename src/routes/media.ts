@@ -1,6 +1,6 @@
 import { Router } from "express";
 import multer from "multer";
-import { kori } from "../kori/client.js";
+import { kori, KoriProblem } from "../kori/client.js";
 import { badge, date, html, number } from "../views/html.js";
 import { pager } from "../views/layout.js";
 import { action, optional, part, screen, text, withFlash } from "./helpers.js";
@@ -36,13 +36,15 @@ mediaRoutes.get(
       () => kori.get("/v1/media", params),
       (page) => {
         processing = page.data.some((media: any) => media.status === "PROCESSING");
-        return html`<table><thead><tr><th>Media</th><th>Merchant / ad account</th><th>Kind</th><th>Size</th><th>Status</th><th>Sent</th></tr></thead><tbody>
+        return html`<table><thead><tr><th></th><th>Media</th><th>Merchant / ad account</th><th>Kind</th><th>Size</th><th>Status</th><th>Sent</th></tr></thead><tbody>
 ${page.data.map((media: any) => html`<tr>
+  <td>${media.kind === "IMAGE" ? html`<img class="thumb" src="/media/${media.id}/file" alt="" loading="lazy">` : html`<a href="/media/${media.id}/file">Watch</a>`}</td>
   <td>${media.name}<br><code>${media.id}</code></td>
   <td><code>${media.merchant_id}</code><br><code>${media.ad_account_id}</code></td>
   <td>${media.kind} · ${media.format}<br><span class="muted">${media.width}×${media.height}${media.duration_ms ? ` · ${Math.round(media.duration_ms / 1000)} s` : ""}</span></td>
   <td>${number(Math.round(media.size_bytes / 1024))} kB</td>
-  <td>${badge(media.status)}${media.rejection_reason ? html`<br><code>${media.rejection_reason}</code>` : ""}</td>
+  <td>${badge(media.status)}${media.rejection_reason ? html`<br><code>${media.rejection_reason}</code>` : ""}
+    <details><summary>Use on another ad account</summary><form method="post" action="/media/${media.id}/copy"><input name="ad_account_id" required placeholder="act_…" aria-label="Ad account id"><button class="secondary">Copy</button></form></details></td>
   <td>${date(media.created_at)}</td></tr>`)}
 </tbody></table>${page.data.length === 0 ? html`<p class="muted">No media yet.</p>` : ""}${pager("/media", params, page)}`;
       },
@@ -78,6 +80,29 @@ ${page.data.map((media: any) => html`<tr>
 </form>
 ${table}`,
     };
+  }),
+);
+
+/**
+ * The image or video itself. GET /v1/media/{id}/file needs the token, so the browser asks our server, which asks Kori Ads:
+ * the token never reaches the browser. Only the types the API gives are passed on.
+ */
+mediaRoutes.get("/media/:id/file", async (req, res) => {
+  try {
+    const file = await kori.download(`/v1/media/${encodeURIComponent(String(req.params.id))}/file`);
+    if (!["image/jpeg", "image/png", "video/mp4", "video/quicktime"].includes(file.type)) throw new Error(`Unexpected type ${file.type}`);
+    res.set({ "Content-Type": file.type, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600" }).send(file.bytes);
+  } catch (error) {
+    res.status(error instanceof KoriProblem ? error.status : 502).end();
+  }
+});
+
+/** Facebook keeps media per ad account: a copy makes it usable on another account of the same merchant, without sending it again. */
+mediaRoutes.post(
+  "/media/:id/copy",
+  action(async (req) => {
+    const copy = await kori.post(`/v1/media/${encodeURIComponent(String(req.params.id))}/copy`, { json: { ad_account_id: text(req.body.ad_account_id) } });
+    return { to: `/media?merchant_id=${copy.merchant_id}`, notice: `Copy ${copy.id} on ${copy.ad_account_id} is ${copy.status}.` };
   }),
 );
 

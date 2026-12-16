@@ -2,7 +2,7 @@ import { Router } from "express";
 import { config } from "../config.js";
 import { kori } from "../kori/client.js";
 import { store } from "../store.js";
-import { badge, date, html, money, number } from "../views/html.js";
+import { badge, date, daysUntil, html, money, number } from "../views/html.js";
 import { problemBox } from "../views/layout.js";
 import { action, idempotencyField, idempotencyKeyOf, param, part, screen, text } from "./helpers.js";
 
@@ -33,12 +33,12 @@ ${loaded}
   <tbody>${store.sellers().map((seller) => {
     const merchant = merchants.get(seller.id);
     const status = merchant?.status ?? (seller.merchantId ? "?" : null);
-    const needsConnect = !merchant || merchant.status !== "ACTIVE";
+    const needsConnect = !merchant || merchant.status !== "ACTIVE" || expiresSoon(merchant);
     return html`<tr>
       <td><a href="/sellers/${seller.id}"><b>${seller.shopName}</b></a><br><span class="muted">${seller.ownerName}, ${seller.city}</span></td>
       <td><code>${seller.id}</code></td>
       <td>${merchant ? html`<a href="/merchants/${merchant.id}"><code>${merchant.id}</code></a>` : seller.merchantId ? html`<code>${seller.merchantId}</code>` : html`<span class="muted">not connected</span>`}</td>
-      <td>${status ? badge(status) : ""}</td>
+      <td>${status ? badge(status) : ""}${merchant?.token_expires_at ? html`<br><span class="${expiresSoon(merchant) ? "badge warn" : "muted"}">access until ${date(merchant.token_expires_at)}</span>` : ""}</td>
       <td>${needsConnect ? html`<form method="post" action="/sellers/${seller.id}/connect">${idempotencyField()}<button>${merchant ? "Reconnect Facebook" : "Connect Facebook"}</button></form>` : html`<a class="button secondary" href="/campaigns/new?merchant_id=${merchant.id}">Create an ad</a>`}</td>
     </tr>`;
   })}</tbody>
@@ -143,30 +143,40 @@ sellerRoutes.get(
       };
     }
     const merchantId = seller.merchantId;
+    const days = ["7", "30"].includes(String(req.query.days)) ? String(req.query.days) : undefined;
+    const before = (value: string) => (days ? html`<br><small class="muted">before: ${value}</small>` : "");
     const content = await part(
       async () => {
         const merchant = await kori.get(`/v1/merchants/${merchantId}`);
         const campaigns = await kori.get("/v1/campaigns", { merchant_id: merchantId, limit: 20 });
         const ids = campaigns.data.map((campaign: any) => campaign.id);
-        const totals = ids.length ? await kori.get("/v1/insights/campaigns", { campaign_ids: ids.join(",") }) : { data: [] };
+        const totals = ids.length ? await kori.get("/v1/insights/campaigns", { campaign_ids: ids.join(","), days }) : { data: [] };
         return { merchant, campaigns, totals: new Map<string, any>(totals.data.map((row: any) => [row.campaign_id, row])) };
       },
       ({ merchant, campaigns, totals }) => html`
 ${merchant.status !== "ACTIVE" ? html`<div class="problem"><h3>Your Facebook link stopped working</h3><p>Facebook no longer accepts it (${badge(merchant.status)}). Connect again to keep your ads running.</p><form method="post" action="/sellers/${seller.id}/connect">${idempotencyField()}<button>Connect again</button></form></div>` : ""}
+${merchant.status === "ACTIVE" && expiresSoon(merchant) ? html`<div class="warning"><h3>Renew your Facebook link</h3><p>It ends on ${date(merchant.token_expires_at)}. Renew it before then, so that your ads are not interrupted.</p><form method="post" action="/sellers/${seller.id}/connect">${idempotencyField()}<button>Renew</button></form></div>` : ""}
 <p><a class="button" href="/campaigns/new?merchant_id=${merchantId}">Create an ad</a></p>
 <h2>My ads</h2>
+<nav class="tabs">${[[undefined, "Since publication"], ["7", "Last 7 days"], ["30", "Last 30 days"]].map(([value, label]) => html`<a class="${days === value ? "active" : ""}" href="/sellers/${seller.id}${value ? `?days=${value}` : ""}">${label}</a>`)}</nav>
 ${campaigns.data.length === 0 ? html`<p class="muted">No ad yet.</p>` : html`<table><thead><tr><th>Ad</th><th>State</th><th>Budget</th><th>Spent</th><th>Results</th><th>Cost per result</th></tr></thead><tbody>
 ${campaigns.data.map((campaign: any) => {
   const row = totals.get(campaign.id);
   return html`<tr><td><a href="/campaigns/${campaign.id}">${campaign.name}</a></td><td>${badge(campaign.state)}</td>
   <td>${money(campaign.budget?.amount, campaign.currency)} ${campaign.budget?.kind === "DAILY" ? "/ day" : ""}</td>
-  <td>${money(row?.totals?.spend, campaign.currency)}</td><td>${number(row?.totals?.results)}</td><td>${money(row?.totals?.cost_per_result, campaign.currency)}</td></tr>`;
+  <td>${money(row?.totals?.spend, campaign.currency)}${before(money(row?.previous?.spend, campaign.currency))}</td><td>${number(row?.totals?.results)}${before(number(row?.previous?.results))}</td><td>${money(row?.totals?.cost_per_result, campaign.currency)}${before(money(row?.previous?.cost_per_result, campaign.currency))}</td></tr>`;
 })}</tbody></table>`}
-<p class="muted">Totals since publication, from <code>GET /v1/insights/campaigns</code> (one call for every campaign of the list).</p>`,
+<p class="muted">${days ? `The last ${days} days, with the ${days} days before` : "Totals since publication"}, from <code>GET /v1/insights/campaigns</code> (one call for every campaign of the list).</p>`,
     );
     return { title: seller.shopName, active: "/sellers", body: html`${header}${content}` };
   }),
 );
+
+/** Kori Ads sends `merchant.token_expiring` 7 days ahead; the same limit here. A new Connect session renews the access. */
+function expiresSoon(merchant: any): boolean {
+  const days = daysUntil(merchant.token_expires_at);
+  return days !== null && days <= 7;
+}
 
 function redirectHint(error: unknown) {
   if (error && typeof error === "object" && "code" in error && error.code === "merchant_connect.redirect_uri_not_allowed") {

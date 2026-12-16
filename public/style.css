@@ -45,6 +45,12 @@ legend { font-weight: 600; padding: 0 .3rem; }
 .notice { background: #e6edfb; color: #183c86; padding: .6rem .9rem; border-radius: 8px; }
 .problem { background: #fdf1ef; border: 1px solid #f0c9c5; border-radius: 10px; padding: .8rem 1rem; margin: .8rem 0; }
 .problem h3 { margin: 0 0 .3rem; color: var(--bad); font-size: 1rem; }
+.warning { background: #fdf0dc; border: 1px solid #f0d5a8; border-radius: 10px; padding: .8rem 1rem; margin: .8rem 0; }
+.warning h3 { margin: 0 0 .3rem; font-size: 1rem; }
+.profiles { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.profiles li { display: flex; gap: .6rem; align-items: center; overflow-wrap: anywhere; }
+.profiles img, .no-picture { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #eceef2; flex: none; }
+.thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: #eceef2; }
 .steps li { margin: .35rem 0; }
 .steps li.done::marker { content: "✓  "; color: var(--ok); font-weight: 700; }
 .tabs { display: flex; gap: .3rem; margin: .8rem 0; flex-wrap: wrap; }

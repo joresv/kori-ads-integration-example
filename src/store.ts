@@ -33,7 +33,37 @@ export interface ReceivedEvent {
   body: unknown;
 }
 
+export type OrderStatus = "PLACED" | "CONFIRMED" | "DELIVERED" | "CANCELED" | "RETURNED";
+
+/** What may follow each status of an order in our back office. */
+export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
+  PLACED: ["CONFIRMED", "CANCELED"],
+  CONFIRMED: ["DELIVERED", "CANCELED"],
+  DELIVERED: ["RETURNED"],
+  CANCELED: [],
+  RETURNED: [],
+};
+
+/** An order of a seller's shop. The buyer's name stays here: Kori Ads never receives it. */
+export interface Order {
+  reference: string;
+  sellerId: string;
+  buyerName: string;
+  /** The `utm_campaign` of the address the buyer came by, when an ad brought them. */
+  campaignId: string | null;
+  /** ×100, as in the API. */
+  amount: number;
+  currency: string;
+  status: OrderStatus;
+  reason: string | null;
+  statusAt: string;
+  reportedAt: string | null;
+  /** Why the last report failed; null once Kori Ads took it. */
+  reportError: string | null;
+}
+
 interface Data {
+  orders: Order[];
   sellers: Seller[];
   pendingConnects: PendingConnect[];
   events: ReceivedEvent[];
@@ -118,6 +148,39 @@ export class Store {
     this.save();
   }
 
+  orders(): Order[] {
+    return this.data.orders;
+  }
+
+  order(reference: string): Order | undefined {
+    return this.data.orders.find((order) => order.reference === reference);
+  }
+
+  addOrder(order: Pick<Order, "sellerId" | "buyerName" | "campaignId" | "amount" | "currency">): Order {
+    const added: Order = { ...order, reference: `T-${randomBytes(4).toString("hex")}`, status: "PLACED", reason: null, statusAt: new Date().toISOString(), reportedAt: null, reportError: null };
+    this.data.orders.unshift(added);
+    this.data.orders = this.data.orders.slice(0, 200);
+    this.save();
+    return added;
+  }
+
+  /** Moves an order to its next status; undefined when that status cannot follow the current one. */
+  moveOrder(reference: string, status: OrderStatus, reason: string | null): Order | undefined {
+    const order = this.order(reference);
+    if (!order || !NEXT_STATUSES[order.status].includes(status)) return undefined;
+    Object.assign(order, { status, reason, statusAt: new Date().toISOString(), reportedAt: null, reportError: null });
+    this.save();
+    return order;
+  }
+
+  markReported(reference: string, error: string | null): void {
+    const order = this.order(reference);
+    if (!order) return;
+    order.reportedAt = error ? null : new Date().toISOString();
+    order.reportError = error;
+    this.save();
+  }
+
   webhookSecrets(): Record<string, string> {
     return this.data.webhookSecrets;
   }
@@ -137,9 +200,9 @@ export class Store {
   private load(): Data {
     try {
       const data = JSON.parse(readFileSync(this.file, "utf8")) as Data;
-      return { sellers: data.sellers ?? [], pendingConnects: data.pendingConnects ?? [], events: data.events ?? [], webhookSecrets: data.webhookSecrets ?? {} };
+      return { orders: data.orders ?? [], sellers: data.sellers ?? [], pendingConnects: data.pendingConnects ?? [], events: data.events ?? [], webhookSecrets: data.webhookSecrets ?? {} };
     } catch {
-      return { sellers: structuredClone(DEMO_SELLERS), pendingConnects: [], events: [], webhookSecrets: {} };
+      return { orders: [], sellers: structuredClone(DEMO_SELLERS), pendingConnects: [], events: [], webhookSecrets: {} };
     }
   }
 

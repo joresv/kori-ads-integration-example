@@ -9,6 +9,8 @@ const NAV = [
   ["/merchants", "Merchants"],
   ["/media", "Media"],
   ["/campaigns", "Campaigns"],
+  ["/orders", "Orders"],
+  ["/credits", "Credits"],
   ["/webhooks", "Webhooks"],
   ["/developers", "Logs & usage"],
 ] as const;
